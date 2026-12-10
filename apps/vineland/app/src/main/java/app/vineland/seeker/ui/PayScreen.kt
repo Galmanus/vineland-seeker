@@ -168,10 +168,15 @@ fun PayScreen(
             if (charge != null) {
                 Spacer(Modifier.height(16.dp))
                 Text(charge.fiatText(), style = Type.Display)
+                // The address is what gets paid, so it is always shown; a name
+                // is whatever the charge says, so it is marked as such.
                 Text(
-                    "to ${charge.name.ifBlank { shortAddress(charge.to) }}, asked as ${formatUsdc(charge.usdc)} USDC",
+                    "to ${charge.to.take(6)}…${charge.to.takeLast(6)}, asked as ${formatUsdc(charge.usdc)} USDC",
                     style = Type.Body.copy(color = Noir.Ash),
                 )
+                if (charge.name.isNotBlank()) {
+                    Text("Calls itself \u201c${charge.name}\u201d (not verified)", style = Type.Caption)
+                }
                 if (genesis != null) {
                     Text("Seeker-verified shop · Genesis #$genesis on mainnet", style = Type.Caption.copy(color = Noir.Gold))
                 }

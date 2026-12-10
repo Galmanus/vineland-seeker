@@ -1,19 +1,23 @@
-# Vineland for Seeker: tap to pay, privately
+# Vineland
 
-A merchant charges in their own currency; the customer's Seeker taps, converts
-at the CoinGecko price and pays in USDC, either **Fast** (one transaction,
-signed with Falcon, a post-quantum signature) or **Private** (a hash-based
-proof made on the phone; nobody can tell which deposit paid). On mainnet a
-charge can also be paid with **any token** the wallet holds, swapped to USDC
-for the merchant, with CoinGecko as the referee of the price.
+### Tap to pay, privately. With keys a quantum computer can't forge.
 
-Built for the CoinGecko Long Tail Seeker track, on the official
-`solana-mobile` Kotlin Compose template (Seeker Connect for the wallet).
-Fast and Private run on Solana devnet with Circle's devnet USDC; Any token
-runs on mainnet.
+A shop charges in its own currency. Your Seeker taps its phone, checks the
+price against CoinGecko, and pays in USDC on Solana: **Fast**, in one
+transaction signed with a post-quantum key that never leaves the phone, or
+**Private**, with a proof made on the phone so nobody can tell which deposit
+paid. You can also hand an **AI agent** an allowance the chain enforces, and on
+mainnet pay with **any token** you hold.
 
-**Install:** the signed APK (arm64, Android 13+) is on the
-[latest release](../../releases/latest). **Demo video:** VIDEO_LINK.
+On 9 December the Solana Foundation formed a
+[Post-Quantum Working Group](https://genfinity.io/2026/12/09/solana-post-quantum-working-group-62-members-march-2027/)
+(Solana Mobile, Circle, Phantom, Solflare among its members) and set out a
+roadmap for post-quantum keys on mainnet. Vineland already pays with one, from
+a phone, today, on devnet.
+
+**[Download the APK](../../releases/latest)** (Android 13+, arm64 and
+x86_64) · **Demo video:** VIDEO_LINK · Built for the CoinGecko Long Tail
+Seeker track
 
 <p>
   <img src="docs/screenshots/home.png" width="23%" alt="Home: private and Fast balances, actions, activity" />
@@ -22,177 +26,197 @@ runs on mainnet.
   <img src="docs/screenshots/agent.png" width="23%" alt="Agent allowance: rules signed with Falcon, enforced on chain" />
 </p>
 
-**What is post-quantum, exactly.** The Fast vault's spend signature
-(Falcon-512, verified on chain by `vineland-pq`) and the Private proof
-(hash-based, Poseidon2 over M31: no elliptic curve) resist a quantum
-computer. The wallet's own key is ed25519, which does not: Shielding (the
-deposit) and Any token are signed by it.
+## What you can do with it
+
+| You | What happens |
+|---|---|
+| **Charge** R$ 45,00 | Your phone prices it at CoinGecko's USDC rate and becomes an NFC tag holding the charge |
+| **Tap to pay** | The customer's phone reads the tag, re-prices it with its own CoinGecko table, and refuses an overquote, a stale price or a USDC off its peg before anything is signed |
+| Pay **Fast** | One transaction, signed with Falcon-512 on the phone and verified inside a Solana program. The relayer pays the fee and can't change where the money goes |
+| Pay **Private** | A STARK made on the phone spends a hidden note; the chain verifies it; the payer is one of every deposit in the pool |
+| **Let an AI agent pay** | Sign a daily cap (in your currency), the one shop it may pay and an expiry. The agent pays on its own key; over the cap, to another shop, late or after you revoke, the chain says no |
+| Pay with **any token** (mainnet) | Jupiter swaps it to USDC for the shop. CoinGecko referees the price and scans the token first; a honeypot is never offered |
+
+## Why it belongs on a phone
+
+- **The tap is the checkout.** The merchant's phone is the terminal (NFC host
+  card emulation); the customer's phone is the card. No QR app, no reader.
+- **The keys live in the phone.** The Falcon key and the note secrets are
+  sealed under the Android Keystore and never enter a wallet or a server.
+- **The proof is made in your hand.** The prover is Rust on the phone; the
+  relayer only ever sees a proof it cannot redirect.
+- **The wallet is a Seeker's.** Seeker Connect and the Seed Vault sign the
+  deposit; a Seeker Genesis Token marks a shop as Seeker-verified.
+
+## Try it in two minutes
+
+1. Install the APK and connect a wallet (the Seeker's own, or any Mobile
+   Wallet Adapter wallet). Everything below runs on **devnet**.
+2. On an empty wallet, tap **Get test funds**: SOL for fees, USDC in the
+   wallet and a little USDC in your Fast vault, once. If they run out, the
+   app points to faucet.solana.com and faucet.circle.com.
+3. **Pay** right away from Fast, to any address.
+4. Tap **Fast vault**, then *Let an AI agent pay*. Sign an allowance, have the
+   demo agent pay 1.00 USDC, then try past the cap and watch the chain refuse.
+5. **Shield** USDC into the pool, then pay **Private**, or move a note to Fast.
+6. With two phones: **Charge** on one, **Tap to pay** on the other. With one:
+   Charge, *Share charge link*, copy it, *Tap to pay*, *Paste a charge link*.
 
 ## What is new since 1 December
 
-- **The Seeker app**, from the template up: Seeker Connect wallet, the
-  Vineland noir design, Home with both balances, actions and activity.
-- **Tap to pay by NFC.** The merchant's phone becomes an NFC Forum Type 4 tag
-  (host card emulation) holding the charge; the customer's phone reads it.
-  A charge can also be shared as a link, so one phone is enough to try it.
+Vineland's protocol (the private pool, the STARK verifier on Solana, Falcon
+vaults) predates the hackathon; see [`docs/PROTOCOL.md`](docs/PROTOCOL.md).
+Built from 1 December, for this track:
+
+- **The Seeker app**, from the official template up: Seeker Connect, the
+  noir design, Home with both balances, actions and activity.
+- **Tap to pay by NFC**: the merchant's phone as an NFC Forum Type 4 tag; a
+  charge can also travel as a link.
 - **CoinGecko at the core of every charge** (below).
-- **Fast**: a Falcon-512 vault per phone on `vineland-pq`, opened and paid for
-  by the relayer, so the connected wallet is never next to it. Any amount.
-- **Private**: hidden-amount notes (1-in-2-out transfer) proved on the phone
-  in Rust (`mobile/vineland-core`), verified on chain step by step, settled by
-  a relayer that cannot change the recipient or its fee.
-- **Move to Fast**: a Private exit into the Fast vault, so Fast spending
-  starts from money whose origin is hidden.
-- **Any token (mainnet)**: pay a charge with whatever the wallet holds.
-  Jupiter swaps it to USDC for the merchant; before the wallet is asked, the
-  phone checks the quote against CoinGecko (below), caps it, and dry-runs it
-  on mainnet. Status: the picker, quote and checks run on a Seeker; in our
-  tests Solflare's own transaction scanner refused to show the swap for
-  signing ("server error"), so no Any token payment has landed yet.
-- **Agent allowance**: let an AI agent pay from the Fast vault within rules
-  Falcon-signed on the phone: a daily cap (typed in the local currency,
-  signed in USDC at CoinGecko's rate), the one shop it may pay, an expiry.
-  `vineland-pq` enforces them on every payment the agent makes on its own
-  key; over the cap, to another shop, after expiry or after a revoke, the
-  chain refuses it. A demo agent on the relayer pays on request, so the
-  refusal can be seen.
-- **Scan before you pay** (Any token): each token in the picker carries
-  CoinGecko's token info in one line (trust score, mint and freeze authority,
-  top-10 holder share); a token CoinGecko marks as a honeypot is not offered.
-- **Seeker-verified shop**: a charge from a wallet that holds a Seeker
-  Genesis Token shows as Seeker-verified to the payer (one token per device:
-  a real Seeker behind the charge, not a throwaway key).
-- **Send to your wallet**: either balance back to the connected wallet,
-  Fast in one transaction or Private out of the pool.
-- **Starter funds for judges**: an empty devnet wallet gets SOL for fees and
-  12 USDC from the relayer, once, from Home, plus a little USDC in the
-  phone's Fast vault in the same transaction, so a first payment takes
-  seconds.
-- **Value pool program** `vineland-value-pool` with screening at deposit, a
-  fee tier table and a minimum on the amount leaving the pool.
+- **Fast** from the phone: a Falcon-512 vault per phone, opened and paid for
+  by the relayer, so the connected wallet is never next to it.
+- **Private** from the phone: hidden-amount notes (1-in-2-out) proved on the
+  phone in Rust, verified on chain in stages, settled by a relayer bound by
+  the proof; a new value pool program with screening at deposit, fee tiers
+  and a minimum.
+- **Move to Fast**, **Send to my wallet**: between the two balances and back.
+- **Agent allowance**: Falcon-signed sessions with on-chain rules.
+- **Any token (mainnet)** with **scan before you pay**. Status: the picker,
+  quote and checks run on a Seeker; in our tests Solflare's own transaction
+  scanner refused to show the swap ("server error"), so no Any-token payment
+  has landed yet; other wallets are untested.
+- **Seeker-verified shop**: Seeker Genesis Token detection.
+- **Starter funds** so a judge's empty wallet can pay in seconds.
+- **A security review** of all of the above, with fixes ([`SECURITY.md`](SECURITY.md)).
 
 ## How CoinGecko is used
 
-The relayer proxies `GET /api/v3/simple/price?ids=usd-coin&vs_currencies=…`
-for a fixed basket of 12 currencies and caches it for 60 s (`GET /prices`).
-The API key stays on the relayer; it is never in the APK.
+The relayer proxies CoinGecko; the API key stays on the relayer host and is
+never in the APK. Every price on screen says "Price data by CoinGecko".
 
-1. **Pricing a charge.** The merchant types an amount in the local currency;
-   the app asks for the USDC equivalent at CoinGecko's rate, rounded up.
-2. **Checking a charge.** The customer's phone re-prices the charge with its
-   own copy of the table and refuses, before any signature, a charge more than
-   1% above it, a table older than 10 minutes, or USDC off its dollar peg
-   (±0.5% passes, up to ±2% warns, beyond that nothing is paid).
-3. **Showing value.** Home and Pay show USDC in the local currency (picked
-   from the SIM's country, never USD). Every price carries
-   "Price data by CoinGecko".
+1. **Pricing a charge.** `GET /api/v3/simple/price?ids=usd-coin&vs_currencies=…`
+   for a fixed basket of 12 currencies, cached 60 s. The merchant types local
+   currency; the app asks for the USDC equivalent, rounded up.
+2. **Checking a charge.** The customer's phone re-prices it with its own copy
+   of the table and refuses, before any signature, a charge more than 1% above
+   it, a table older than 10 minutes, or USDC off its peg (±0.5% passes, up to
+   ±2% warns, beyond that nothing is paid).
+3. **Showing value.** Balances in the local currency (from the SIM's country).
 4. **Privacy of the lookup.** Every phone downloads the whole basket, so the
-   relayer never learns which currency or amount a phone is about to pay.
-5. **Referee for Any token.** The relayer proxies CoinGecko's on-chain API
-   (`/onchain/networks/solana/tokens/multi/{mints}?include=top_pools`) for
-   the price and deepest pool of each token, and the popular pools list. The
-   phone reads its holdings from Solana itself and asks for them mixed with
-   popular mints as decoys, so the relayer can't tell which tokens it holds.
-   A swap is refused before signing if it costs more than 3% over
-   CoinGecko's price, takes more than 1% of the token's deepest pool, pays
-   the merchant less than the charge, or exceeds 25 USDC.
-6. **Scan before you pay.** For every token it prices, the relayer also reads
-   `/onchain/networks/solana/tokens/{mint}/info` (cached 6 h) and returns
-   the trust score (`gt_score`), the top-10 holder share, mint and freeze
-   authority and the honeypot flag in the same reply, so the scan reveals
-   nothing the price request didn't. The picker shows them in plain words;
-   a honeypot is never offered.
-7. **Agent allowance caps.** The person types the agent's daily cap in their
-   own currency; it is converted at CoinGecko's rate and signed in USDC.
+   relayer never learns which currency a phone is about to pay in.
+5. **Referee for Any token.** `/onchain/networks/solana/tokens/multi/{mints}?include=top_pools`
+   for price and deepest pool; the phone asks for its holdings mixed with
+   popular mints as decoys. A swap is refused if it costs more than 3% over
+   CoinGecko, takes more than 1% of the deepest pool, pays the shop less than
+   the charge, or exceeds 25 USDC; then it is dry-run on mainnet.
+6. **Scan before you pay.** `/onchain/networks/solana/tokens/{mint}/info`
+   (cached 6 h): trust score, top-10 holder share, mint and freeze authority,
+   honeypot flag, in the same reply as the price.
+7. **Agent caps** are typed in local currency and signed in USDC at
+   CoinGecko's rate.
 
 ## How Solana Mobile is used
 
-- The app starts from the official `solana-mobile` Kotlin Compose template
-  and connects with **Seeker Connect** (Mobile Wallet Adapter): devnet for
-  Shield, a second client on `solana:mainnet` with its own authorization
-  cache for Any token.
-- The wallet (the **Seed Vault** on a Seeker) signs Shield deposits; the Falcon key and the
-  note secrets stay in the app, never in a wallet.
-- **NFC** host card emulation turns the merchant's Seeker into a tag; the
-  customer's Seeker reads it. Proofs are made on the phone (Rust over JNI).
-- **Seeker Genesis Token**: the app reads, on mainnet, whether a wallet holds
-  an SGT (a port of `@solana-mobile/skr-genesis-token`: a Token-2022 mint
-  whose group member and metadata pointer are the SGT group). A merchant
-  holding one is shown to payers as a Seeker-verified shop; the wallet menu
-  shows the holder's own Genesis number. **SKR** can be paid with like any
-  token CoinGecko prices.
+- The official `solana-mobile` Kotlin Compose template; **Seeker Connect**
+  (Mobile Wallet Adapter) on devnet for Shield, and a second client on
+  `solana:mainnet` with its own authorization for Any token.
+- The **Seed Vault** signs Shield deposits; payments never open the wallet.
+- **NFC** host card emulation: the merchant's Seeker is the tag.
+- **Seeker Genesis Token**: a port of `@solana-mobile/skr-genesis-token`
+  (Token-2022 group member and metadata pointer both the SGT group) read on
+  mainnet. A shop holding one is shown as Seeker-verified; the wallet menu
+  shows your Genesis number. **SKR** is payable like any token CoinGecko
+  prices.
+- **Toward the dApp Store**: a signed, non-debuggable release APK, with its
+  signing key kept outside the repository.
+
+## How it works
+
+```mermaid
+flowchart LR
+  subgraph Seeker
+    App[App] --> Core[Rust core<br/>Falcon-512 + STARK prover]
+    App -- MWA --> Wallet[Seed Vault]
+  end
+  App -- charge over NFC --> Shop[Shop's Seeker]
+  App --> Relayer[Relayer<br/>fees + CoinGecko proxy]
+  Relayer --> PQ[vineland-pq<br/>Falcon vaults, agent rules]
+  Relayer --> Verifier[STARK verifier] --> Pool[Private pool]
+  Wallet -- Shield --> Pool
+  Agent[AI agent] -- pays within rules --> PQ
+```
+
+| Piece | Holds | Can't |
+|---|---|---|
+| The phone | The Falcon key, the note secrets | Be bypassed: nothing moves without its signature or proof |
+| The relayer | A fee-paying devnet key, the CoinGecko key | Move a vault's money or change a private payout |
+| The programs | The vaults, the pool, the nullifiers | Trust anyone off chain for a spend |
+
+Full walk-through, every flow and a map of every file:
+[`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md).
+
+## Security, honestly
+
+Read [`SECURITY.md`](SECURITY.md): the threat model, 24 ranked threats and
+their status. In short:
+
+- **Post-quantum:** Fast spends, agent grants and revokes (Falcon-512, verified
+  on chain), and the Private proofs (hash-based). **Not** post-quantum: the
+  wallet's ed25519 key (deposits, swaps), the agent's own key, Solana's
+  transaction layer.
+- **Fixed in this release** after the review: the pay screen always shows the
+  address being paid; a relayer can no longer name any fee; revoking an agent
+  can't be rate-limited away; a failed balance read can't fake *Paid*; sealed
+  files are synced before they replace the old ones.
+- **Open, and why it is devnet:** each program can be upgraded by a single
+  key; the STARK parameters give about 47 proven bits; a few program-level
+  fixes need a redeploy. No external audit yet.
 
 ## Devnet addresses
 
 | What | Address |
 |---|---|
+| Fast vaults and agent rules (`vineland-pq`) | `J8ySexME2JFyLUdtou3sLBvTks6rc2RRA3UZRB9RHvp6` |
 | Value pool program | `Cwfd15AtaKXVcukaCak4LMFFm198PDxkoDD798vmrEiE` |
 | Pool | `e6Kro6XE9WKzYyEZoT73prD4nkUnQwoNTvGH7H3gTyb` |
 | STARK verifier | `8vPHUTH27WXYNvNoaBTJGWWceNSVrNXHZSTYkaywkcYo` |
-| Fast vaults (`vineland-pq`) | `J8ySexME2JFyLUdtou3sLBvTks6rc2RRA3UZRB9RHvp6` |
 | USDC (Circle devnet) | `4zMMC9srt5Ri5X14GAgXhaHii3GnPAEERYPJgZJDncDU` |
 
-## Try it
+Public relayer: `https://187-41-104-93.sslip.io` (the app's default), under
+systemd as its own user, behind nginx with TLS and a per-address rate limit.
 
-1. Install the APK on a Seeker and connect a wallet. If it is empty on
-   devnet, tap **Get test funds** on Home (SOL for fees, 12 USDC, and a
-   little USDC in your Fast vault, once per wallet), or use
-   faucet.solana.com and faucet.circle.com.
-2. **Pay** right away from Fast, or tap **Fast vault** then *Let an AI agent
-   pay* to sign an allowance and watch the chain refuse the agent past it.
-3. **Shield** USDC into the pool. Tap **Private balance** for *Move to
-   Fast* (a Private exit into your Fast vault) or *Send to my wallet*.
-4. **Charge** on one phone, **Tap to pay** on the other: back to back. With
-   one phone: Charge, *Share charge link*, copy it, then *Tap to pay*,
-   *Paste a charge link*.
-5. Confirm Fast or Private. The merchant's screen turns to *Paid*.
-
-## Build
+## Build and test
 
 ```sh
+# the app
 cd apps/vineland
-./build-core.sh                       # the Rust core for arm64 (needs the NDK)
-./gradlew assembleDebug -Pvineland.relayer=https://<relayer host>
+./build-core.sh                      # the Rust core for arm64 and x86_64 (needs the NDK)
+./gradlew assembleDebug testDebugUnitTest
+./gradlew assembleRelease -Pvineland.keystore=<keystore.properties>
+
+# the programs, the relayer's logic and the CoinGecko parsers, in LiteSVM
+cd programs/vineland-value-pool && cargo test --release
+
+# the phone's Rust core
+cd mobile/vineland-core && cargo test --release --lib
 ```
 
 The app has no secrets and no `.env`: its one setting is the relayer URL
-above. The relayer is `programs/vineland-value-pool/examples/relayer.rs`;
-its settings are in [`.env.example`](.env.example) (the CoinGecko key is
-read from a file on the relayer host, never from the repo or the APK).
-
-```sh
-cd programs/vineland-value-pool
-cargo test --release                  # the programs in LiteSVM, the agent allowance, starter funds, the CoinGecko scan
-```
+(`-Pvineland.relayer=`). The relayer's settings are in
+[`.env.example`](.env.example).
 
 ## Repository
 
 | Path | What |
 |---|---|
-| `apps/vineland` | The Seeker app (Kotlin, Jetpack Compose), on the `solana-mobile` template |
-| `mobile/vineland-core` | The Rust core over JNI: proofs, Falcon-512, note secrets |
-| `programs/vineland-pq` | Fast vaults: Falcon-512 verified on chain, agent sessions |
+| `apps/vineland` | The Seeker app (Kotlin, Jetpack Compose) |
+| `mobile/vineland-core` | The Rust core over JNI: Falcon-512, proofs, charges |
+| `programs/vineland-pq` | Fast vaults and agent sessions, Falcon-512 verified on chain |
 | `programs/vineland-value-pool` | The private pool, its tests and the relayer (`examples/relayer.rs`) |
 | `vendor/riverrun` | riverrun's Circle-STARK over M31 and its staged on-chain verifier |
-| `docs/PROTOCOL.md` | The protocol underneath, as written for IslandHack V5 |
-
-## Relayer
-
-Public devnet relayer: `https://187-41-104-93.sslip.io` (the app's default).
-It runs as its own system user under systemd behind nginx with TLS and a
-per-address rate limit; the unit and nginx block are in
-`programs/vineland-value-pool/deploy/`. Its key pays fees and Fast vault
-rent; the pool authority's key is never on that host.
-
-## What is not done
-
-- Devnet only. The STARK verifier and pool have had an internal audit, not an
-  external one.
-- Starter funds are limited: the relayer holds devnet USDC from Circle's
-  faucet. When they run out the app says so and points to the faucets.
-- Any token: see its status above.
+| `docs/` | Architecture, the protocol underneath, earlier devnet runs |
 
 ## License
 
-Business Source License 1.1 ([`LICENSE`](LICENSE)). riverrun's MIT parts
-keep their license ([`NOTICE`](NOTICE)).
+Business Source License 1.1 ([`LICENSE`](LICENSE)). riverrun's MIT parts keep
+their license ([`NOTICE`](NOTICE)).

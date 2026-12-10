@@ -165,9 +165,16 @@ fun ChargeScreen(
             // Read the balance before the charge once, then poll against it.
             LaunchedEffect(s.uri) {
                 if (s.before < 0) {
-                    val b = runCatching { Devnet.tokenMicro(s.account) }.getOrDefault(0)
+                    // A failed read is not a zero balance (a merchant holding
+                    // USDC would read as paid at once): retry until both read.
                     val main = Native.address("ata", owner, AnyToken.USDC_MAINNET, 0)
-                    val mb = runCatching { Mainnet.balances(listOf(main))[0].second }.getOrDefault(0)
+                    var b: Long? = null
+                    var mb: Long? = null
+                    while (b == null || mb == null) {
+                        if (b == null) b = runCatching { Devnet.tokenMicro(s.account) }.getOrNull()
+                        if (mb == null) mb = runCatching { Mainnet.balances(listOf(main))[0].second }.getOrNull()
+                        if (b == null || mb == null) delay(2_000)
+                    }
                     showing = s.copy(before = b, mainAccount = main, mainBefore = mb)
                 }
             }

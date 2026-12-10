@@ -30,7 +30,7 @@ class SealedFile(context: Context, name: String, private val alias: String) {
         val c = Cipher.getInstance(TRANSFORM)
         c.init(Cipher.ENCRYPT_MODE, key())
         val tmp = File(file.parentFile, file.name + ".tmp")
-        tmp.writeBytes(c.iv + c.doFinal(text.toByteArray(Charsets.UTF_8)))
+        writeSynced(tmp, c.iv + c.doFinal(text.toByteArray(Charsets.UTF_8)))
         check(tmp.renameTo(file)) { "could not replace ${file.name}" }
     }
 
@@ -51,4 +51,13 @@ class SealedFile(context: Context, name: String, private val alias: String) {
     private companion object {
         const val TRANSFORM = "AES/GCM/NoPadding"
     }
+}
+
+/**
+ * Write [bytes] to [f] and flush them to storage before the caller renames it
+ * into place: a power cut after the rename must not leave a truncated file
+ * (a sealed file that fails to decrypt is a lost key or lost notes).
+ */
+fun writeSynced(f: java.io.File, bytes: ByteArray) {
+    java.io.FileOutputStream(f).use { it.write(bytes); it.fd.sync() }
 }

@@ -1,11 +1,16 @@
 # Vineland relayer (devnet). Own block: the store and Nodra blocks are untouched.
 # The app polls a job every 1.5 s while a Private payment settles.
+# As deployed: TLS from Let's Encrypt (certbot), port 80 redirects to 443.
 limit_req_zone $binary_remote_addr zone=vineland_relayer:1m rate=120r/m;
 
 server {
-    listen 80;
-    listen [::]:80;
+    listen 443 ssl;
+    listen [::]:443 ssl;
     server_name 187-41-104-93.sslip.io;
+    ssl_certificate /etc/letsencrypt/live/187-41-104-93.sslip.io/fullchain.pem;
+    ssl_certificate_key /etc/letsencrypt/live/187-41-104-93.sslip.io/privkey.pem;
+    include /etc/letsencrypt/options-ssl-nginx.conf;
+    ssl_dhparam /etc/letsencrypt/ssl-dhparams.pem;
 
     client_max_body_size 2m;
 
@@ -18,4 +23,11 @@ server {
         proxy_read_timeout 60s;
         proxy_send_timeout 30s;
     }
+}
+
+server {
+    listen 80;
+    listen [::]:80;
+    server_name 187-41-104-93.sslip.io;
+    return 301 https://$host$request_uri;
 }

@@ -18,8 +18,8 @@ android {
         applicationId = "app.vineland.seeker"
         minSdk = 33
         targetSdk = 37
-        versionCode = 3
-        versionName = "1.0.0"
+        versionCode = 4
+        versionName = "1.0.1"
         // The Seeker is arm64; x86_64 is for the emulator (build-core.sh builds both).
         ndk { abiFilters += listOf("arm64-v8a", "x86_64") }
         // The relayer and CoinGecko price proxy (Plan 7, Task 8): the public

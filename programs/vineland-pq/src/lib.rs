@@ -446,6 +446,11 @@ fn register_key(program: &Pubkey, accounts: &[AccountInfo], r: &mut Reader) -> P
     Ok(())
 }
 
+/// Open a vault: PDA ["vault", vault_id] and its token account PDA
+/// ["tokens", vault] for `mint` (SPL Token only). The vault stores `auth`, a
+/// commitment SHA256(salt ‖ pk_hash) to the Falcon key that may spend it, so
+/// the key itself is not revealed until the first spend. Anyone may pay to
+/// open one (the relayer does, for phones); opening moves no tokens.
 fn open_vault(program: &Pubkey, accounts: &[AccountInfo], r: &mut Reader) -> ProgramResult {
     let it = &mut accounts.iter();
     let payer = next_account_info(it)?;
@@ -516,6 +521,12 @@ fn announce(program: &Pubkey, accounts: &[AccountInfo], bytes: &[u8]) -> Program
     Ok(())
 }
 
+/// Spend from a vault on a Falcon-512 signature over
+/// `spend_message(program, vault, nonce, dest, amount)`. The key account must
+/// match the vault's `auth` commitment under `salt`; the nonce is bumped before
+/// the transfer, so a signature is good for exactly one spend. No ed25519
+/// signer is needed: whoever relays the transaction cannot change `dest` or
+/// `amount` without breaking the signature.
 fn spend(program: &Pubkey, accounts: &[AccountInfo], r: &mut Reader) -> ProgramResult {
     let it = &mut accounts.iter();
     let vault = next_account_info(it)?;
@@ -540,6 +551,12 @@ fn spend(program: &Pubkey, accounts: &[AccountInfo], r: &mut Reader) -> ProgramR
     Ok(())
 }
 
+/// File an agent's allowance: the vault's Falcon key signs
+/// `grant_message` over the agent's ed25519 key, a cap per rolling window, the
+/// window length, an expiry and 1..=MAX_PROVIDERS allowed provider wallets.
+/// The session PDA is ["session", vault, agent]; a later grant for the same
+/// agent (a fresh nonce, a fresh signature) replaces the rules and resets the
+/// window. Refused: no providers, zero cap, non-positive window, past expiry.
 fn grant_session(program: &Pubkey, accounts: &[AccountInfo], r: &mut Reader) -> ProgramResult {
     let it = &mut accounts.iter();
     let payer = next_account_info(it)?;
@@ -606,6 +623,11 @@ fn grant_session(program: &Pubkey, accounts: &[AccountInfo], r: &mut Reader) -> 
     Ok(())
 }
 
+/// The agent pays on its own ed25519 signature, with no Falcon signature,
+/// only inside the rules the owner signed: not revoked, before expiry, to a
+/// token account of the vault's mint owned by an allowed provider, and with
+/// this window's total at or under the cap (a new window starts once the
+/// current one has elapsed). Every refusal is a distinct PqError.
 fn session_spend(program: &Pubkey, accounts: &[AccountInfo], r: &mut Reader) -> ProgramResult {
     let it = &mut accounts.iter();
     let agent = next_account_info(it)?;
@@ -673,6 +695,10 @@ fn session_spend(program: &Pubkey, accounts: &[AccountInfo], r: &mut Reader) -> 
     Ok(())
 }
 
+/// Revoke an agent's allowance on a Falcon signature over
+/// `revoke_message(program, vault, nonce, session)`. Takes effect in the same
+/// slot: every later `session_spend` fails with SessionRevoked. The session
+/// account stays (marked revoked); a new grant can reuse it.
 fn revoke_session(program: &Pubkey, accounts: &[AccountInfo], r: &mut Reader) -> ProgramResult {
     let it = &mut accounts.iter();
     let vault = next_account_info(it)?;

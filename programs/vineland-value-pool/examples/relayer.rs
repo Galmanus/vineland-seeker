@@ -61,6 +61,10 @@ const MAX_FAST_BODY: usize = 8 << 10;
 const FAST_OPENS_PER_HOUR: usize = 30;
 /// A session account costs the relayer its rent; an agent payment a fee.
 const AGENT_CALLS_PER_HOUR: usize = 120;
+/// Merchant token accounts the relayer creates (and pays rent for) on Fast
+/// spends, per hour: a spend of 1 base unit to a fresh address would otherwise
+/// cost the relayer an account's rent each time.
+const NEW_ACCOUNTS_PER_HOUR: usize = 60;
 
 fn var(k: &str) -> String {
     std::env::var(k).unwrap_or_else(|_| panic!("set {k}"))
@@ -109,6 +113,8 @@ struct Shared {
     agent: Option<String>,
     /// When the agent calls (grants, revokes, agent payments) of the last hour were made.
     agent_calls: Mutex<Vec<u64>>,
+    /// When the merchant token accounts of the last hour were created.
+    new_accounts: Mutex<Vec<u64>>,
 }
 
 fn hexn<const N: usize>(v: &Value, k: &str) -> Result<[u8; N], String> {
@@ -133,7 +139,7 @@ fn fast_open(sh: &Shared, key: &solana_sdk::signature::Keypair, v: &Value) -> Re
     let vault_id: [u8; 32] = hexn(v, "vault_id")?;
     let auth: [u8; 32] = hexn(v, "auth")?;
     {
-        let mut opens = sh.opens.lock().unwrap();
+        let mut opens = sh.opens.lock().unwrap_or_else(|e| e.into_inner());
         let now = now_s();
         opens.retain(|t| now - t < 3600);
         if opens.len() >= FAST_OPENS_PER_HOUR {
@@ -153,7 +159,7 @@ fn starter_grant(sh: &Shared, key: &solana_sdk::signature::Keypair, v: &Value) -
     let owner = addr(v, "owner")?;
     let vault = if v["vault"].is_null() { None } else { Some(addr(v, "vault")?) };
     // One grant at a time, and a daily cap: a fresh address is free to make.
-    let mut starters = sh.starters.lock().unwrap();
+    let mut starters = sh.starters.lock().unwrap_or_else(|e| e.into_inner());
     let now = now_s();
     starters.retain(|t| now - t < 86_400);
     if starters.len() >= per_day {
@@ -178,15 +184,37 @@ fn fast_spend(sh: &Shared, key: &solana_sdk::signature::Keypair, v: &Value) -> R
         sig: hexv(v, "sig")?,
     };
     let mut c = Rpc::new(&sh.url);
-    Ok(json!({"sig": fast::spend(&mut c, key, &s)?}))
+    // The relayer pays the rent of a missing merchant token account: budget
+    // those, counting only spends that landed (a refused one creates nothing,
+    // so it can't use the budget up for others).
+    let mint = c.account(&s.vault).filter(|a| a.owner == fast::PQ_PROGRAM).and_then(|a| fast::parse_vault(&a.data)).map(|(_, m)| m);
+    let creates = mint.is_some_and(|m| c.account(&relay::ata(&s.to, &m)).is_none());
+    if creates {
+        let mut made = sh.new_accounts.lock().unwrap_or_else(|e| e.into_inner());
+        let now = now_s();
+        made.retain(|t| now - t < 3600);
+        if made.len() >= NEW_ACCOUNTS_PER_HOUR {
+            return Err("too many new shop accounts this hour; try again later".into());
+        }
+    }
+    let sig = fast::spend(&mut c, key, &s)?;
+    if creates {
+        sh.new_accounts.lock().unwrap_or_else(|e| e.into_inner()).push(now_s());
+    }
+    Ok(json!({"sig": sig}))
 }
 
 fn agent_budget(sh: &Shared) -> Result<(), String> {
-    let mut calls = sh.agent_calls.lock().unwrap();
+    hourly(&sh.agent_calls, AGENT_CALLS_PER_HOUR, "too many agent requests this hour; try again later")
+}
+
+/// Count one use against an hourly budget, or refuse.
+fn hourly(m: &Mutex<Vec<u64>>, per_hour: usize, refusal: &str) -> Result<(), String> {
+    let mut calls = m.lock().unwrap_or_else(|e| e.into_inner());
     let now = now_s();
     calls.retain(|t| now - t < 3600);
-    if calls.len() >= AGENT_CALLS_PER_HOUR {
-        return Err("too many agent requests this hour; try again later".into());
+    if calls.len() >= per_hour {
+        return Err(refusal.into());
     }
     calls.push(now);
     Ok(())
@@ -214,7 +242,9 @@ fn fast_grant(sh: &Shared, key: &solana_sdk::signature::Keypair, v: &Value) -> R
 
 fn fast_revoke(sh: &Shared, key: &solana_sdk::signature::Keypair, v: &Value) -> Result<Value, String> {
     let (vault, agent) = (addr(v, "vault")?, addr(v, "agent")?);
-    agent_budget(sh)?;
+    // No budget here: a shop the agent may pay could otherwise use up the
+    // agent budget with /agent/pay and keep the owner from revoking. A revoke
+    // creates no account, and a bad signature fails in simulation for free.
     let mut c = Rpc::new(&sh.url);
     Ok(json!({"sig": fast::revoke(&mut c, key, &vault, &hexn(v, "pk_hash")?, &hexn(v, "salt")?, &agent, &hexv(v, "sig")?)?}))
 }
@@ -281,7 +311,7 @@ fn token_prices(sh: &Shared, mints: &[String]) -> Option<std::collections::BTree
     let now = now_s();
     let mut out = std::collections::BTreeMap::new();
     let missing: Vec<String> = {
-        let cache = sh.tokens.lock().unwrap();
+        let cache = sh.tokens.lock().unwrap_or_else(|e| e.into_inner());
         mints.iter().filter(|m| match cache.get(*m) {
             Some((t, at)) if now - at < 60 => { out.insert((*m).clone(), t.clone()); false }
             _ => true,
@@ -289,7 +319,7 @@ fn token_prices(sh: &Shared, mints: &[String]) -> Option<std::collections::BTree
     };
     if !missing.is_empty() {
         let fresh = prices::tokens_from(&cg_get(key, &prices::tokens_query(&missing))?).ok()?;
-        let mut cache = sh.tokens.lock().unwrap();
+        let mut cache = sh.tokens.lock().unwrap_or_else(|e| e.into_inner());
         cache.retain(|_, (_, at)| now - *at < 3600);
         for (m, t) in fresh {
             cache.insert(m.clone(), (t.clone(), now));
@@ -302,7 +332,7 @@ fn token_prices(sh: &Shared, mints: &[String]) -> Option<std::collections::BTree
 /// The popular set, refreshed at most every 5 minutes.
 fn popular(sh: &Shared) -> Option<Vec<String>> {
     let key = sh.cg_key.as_ref()?;
-    let mut p = sh.popular.lock().unwrap();
+    let mut p = sh.popular.lock().unwrap_or_else(|e| e.into_inner());
     if let Some((m, at)) = p.as_ref() {
         if now_s() - at < 300 {
             return Some(m.clone());
@@ -324,7 +354,7 @@ fn token_scans(sh: &Shared, mints: &[String]) -> HashMap<String, prices::Scan> {
     let now = now_s();
     let mut out = HashMap::new();
     let missing: Vec<String> = {
-        let cache = sh.scans.lock().unwrap();
+        let cache = sh.scans.lock().unwrap_or_else(|e| e.into_inner());
         mints.iter().filter(|m| match cache.get(*m) {
             Some((s, at)) if now - at < SCAN_TTL_S => { out.insert((*m).clone(), s.clone()); false }
             _ => true,
@@ -337,7 +367,7 @@ fn token_scans(sh: &Shared, mints: &[String]) -> HashMap<String, prices::Scan> {
             })).collect();
             hs.into_iter().filter_map(|h| h.join().ok().flatten()).collect()
         });
-        let mut cache = sh.scans.lock().unwrap();
+        let mut cache = sh.scans.lock().unwrap_or_else(|e| e.into_inner());
         cache.retain(|_, (_, at)| now - *at < SCAN_TTL_S);
         for (m, s) in fresh {
             cache.insert(m.clone(), (s.clone(), now));
@@ -367,7 +397,7 @@ fn tokens_reply(sh: &Shared, t: std::collections::BTreeMap<String, prices::Token
 /// The table, refreshed from CoinGecko at most once a minute.
 fn price_table(sh: &Shared) -> Option<prices::Table> {
     let key = sh.cg_key.as_ref()?;
-    let mut cached = sh.prices.lock().unwrap();
+    let mut cached = sh.prices.lock().unwrap_or_else(|e| e.into_inner());
     if let Some((t, at)) = cached.as_ref() {
         if now_s() - at < 60 {
             return Some(t.clone());
@@ -445,14 +475,17 @@ fn handle(s: TcpStream, sh: Arc<Shared>) {
                 Ok(v) => v,
                 Err(_) => return reply(s, 400, json!({"error": "body is not JSON"})),
             };
-            let out = match path {
+            // The RPC layer panics on errors it can't recover from (429s past
+            // its retries, a confirmation timeout): answer with an error.
+            let out = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| match path {
                 "/fast/open" => fast_open(&sh, &key, &v),
                 "/starter" => starter_grant(&sh, &key, &v),
                 "/fast/grant" => fast_grant(&sh, &key, &v),
                 "/fast/revoke" => fast_revoke(&sh, &key, &v),
                 "/agent/pay" => agent_pay(&sh, &key, &v),
                 _ => fast_spend(&sh, &key, &v),
-            };
+            }))
+            .unwrap_or_else(|_| Err("Solana RPC failed; try again in a minute".into()));
             match out {
                 Ok(v) => reply(s, 200, v),
                 Err(e) => {
@@ -503,34 +536,36 @@ fn handle(s: TcpStream, sh: Arc<Shared>) {
             if let Err(e) = check {
                 return reply(s, 400, json!({"error": e}));
             }
-            if !sh.inflight.lock().unwrap().insert(job.nullifier) {
+            if !sh.inflight.lock().unwrap_or_else(|e| e.into_inner()).insert(job.nullifier) {
                 return reply(s, 400, json!({"error": "this note is already being paid"}));
             }
             let id = {
-                let mut n = sh.next.lock().unwrap();
+                let mut n = sh.next.lock().unwrap_or_else(|e| e.into_inner());
                 *n += 1;
                 *n
             };
-            sh.jobs.lock().unwrap().insert(id, Status { state: "queued".into(), ..Default::default() });
+            sh.jobs.lock().unwrap_or_else(|e| e.into_inner()).insert(id, Status { state: "queued".into(), ..Default::default() });
             let sh2 = sh.clone();
             std::thread::spawn(move || {
-                let _one = sh2.busy.lock().unwrap();
+                let _one = sh2.busy.lock().unwrap_or_else(|e| e.into_inner());
                 let mut c = Rpc::new(&sh2.url);
                 let mut rel = relay::Relayer { chain: &mut c, key: &key, program: PROGRAM, verifier: VERIFIER, pool: sh2.pool };
                 let sh3 = sh2.clone();
                 // The chain moved while this job waited (a job before it may
                 // have spent the note or rotated the root): check again
                 // before paying for a single transaction.
-                let out = rel.check(&job).and_then(|()| rel.relay(&job, &mut |phase, done, total| {
-                    let mut j = sh3.jobs.lock().unwrap();
+                let out = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| rel.check(&job).and_then(|()| rel.relay(&job, &mut |phase, done, total| {
+                    let mut j = sh3.jobs.lock().unwrap_or_else(|e| e.into_inner());
                     let st = j.get_mut(&id).unwrap();
                     *st = Status { state: "running".into(), phase: phase.into(), done, total, ..Default::default() };
                     if done % 20 == 0 || done == total {
                         eprintln!("job {id}: {phase} {done}/{total}");
                     }
-                }));
-                sh2.inflight.lock().unwrap().remove(&job.nullifier);
-                let mut j = sh2.jobs.lock().unwrap();
+                }))))
+                // An RPC panic mid-job: report it and free the note for a retry.
+                .unwrap_or_else(|_| Err("Solana RPC failed while relaying; try again".into()));
+                sh2.inflight.lock().unwrap_or_else(|e| e.into_inner()).remove(&job.nullifier);
+                let mut j = sh2.jobs.lock().unwrap_or_else(|e| e.into_inner());
                 let st = j.get_mut(&id).unwrap();
                 match out {
                     Ok(rc) => {
@@ -549,7 +584,7 @@ fn handle(s: TcpStream, sh: Arc<Shared>) {
         }
         ("GET", p) if p.starts_with("/job/") => {
             let id: u64 = p[5..].parse().unwrap_or(0);
-            match sh.jobs.lock().unwrap().get(&id).cloned() {
+            match sh.jobs.lock().unwrap_or_else(|e| e.into_inner()).get(&id).cloned() {
                 Some(st) => reply(s, 200, json!({"state": st.state, "phase": st.phase, "done": st.done, "total": st.total, "sig": st.sig, "error": st.error})),
                 None => reply(s, 400, json!({"error": "no such job"})),
             }
@@ -585,6 +620,7 @@ fn main() {
         starters: Mutex::new(vec![]),
         agent: std::env::var("VINELAND_AGENT").ok().filter(|f| !f.is_empty()),
         agent_calls: Mutex::new(vec![]),
+        new_accounts: Mutex::new(vec![]),
     });
     let listen = var("VINELAND_LISTEN");
     let l = TcpListener::bind(&listen).expect("bind");

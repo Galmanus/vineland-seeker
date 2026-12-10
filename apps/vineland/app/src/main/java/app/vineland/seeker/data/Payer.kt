@@ -33,6 +33,11 @@ class Payer(private val notes: NoteStore) {
 
     suspend fun quote(): Quote {
         val info = Relayer.info()
+        // The relayer names its own fee and the proof binds whatever it says:
+        // a relayer asking more than this is refused, not paid.
+        require(info.fee <= MAX_RELAYER_FEE_MICRO) {
+            "The relayer asks ${formatUsdc(info.fee)} USDC per payment; this app pays a relayer at most ${formatUsdc(MAX_RELAYER_FEE_MICRO)}."
+        }
         val pool = Devnet.accountData(Devnet.POOL) ?: error("no pool")
         return Quote(info.relayerToken, info.fee, Devnet.feeBps(pool))
     }
@@ -186,3 +191,6 @@ class Payer(private val notes: NoteStore) {
         const val TAG = "vineland"
     }
 }
+
+/** The most this app pays a relayer per Private payment (the public relayer asks 0.10). */
+const val MAX_RELAYER_FEE_MICRO = 1_000_000L

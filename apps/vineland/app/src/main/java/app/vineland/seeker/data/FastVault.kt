@@ -119,7 +119,7 @@ class FastVault(context: Context) {
         val c = Cipher.getInstance(TRANSFORM)
         c.init(Cipher.ENCRYPT_MODE, key())
         val tmp = File(file.parentFile, "fast.v1.tmp")
-        tmp.writeBytes(c.iv + c.doFinal(o.toString().toByteArray(Charsets.UTF_8)))
+        writeSynced(tmp, c.iv + c.doFinal(o.toString().toByteArray(Charsets.UTF_8)))
         check(tmp.renameTo(file)) { "could not replace the Fast key file" }
     }
 

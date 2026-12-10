@@ -82,7 +82,7 @@ class NoteStore(context: Context) {
         c.init(Cipher.ENCRYPT_MODE, key())
         val sealed = c.iv + c.doFinal(json.toString().toByteArray(Charsets.UTF_8))
         val tmp = File(file.parentFile, "notes.v1.tmp")
-        tmp.writeBytes(sealed)
+        writeSynced(tmp, sealed)
         check(tmp.renameTo(file)) { "could not replace the note file" }
     }
 
