@@ -1,5 +1,7 @@
 # Vineland
 
+<img src="docs/img/hero.jpg" alt="Vineland: tap to pay, privately. With keys a quantum computer can't forge." width="100%" />
+
 ### Tap to pay, privately. With keys a quantum computer can't forge.
 
 A shop charges in its own currency. Your Seeker taps its phone, checks the
