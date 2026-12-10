@@ -16,15 +16,7 @@ roadmap for post-quantum keys on mainnet. Vineland already pays with one, from
 a phone, today, on devnet.
 
 **[Download the APK](../../releases/latest)** (Android 13+, arm64 and
-x86_64) · **Demo video:** VIDEO_LINK · Built for the CoinGecko Long Tail
-Seeker track
-
-<p>
-  <img src="docs/screenshots/home.png" width="23%" alt="Home: private and Fast balances, actions, activity" />
-  <img src="docs/screenshots/pay.png" width="23%" alt="Pay: a charge in local currency, Fast or Private" />
-  <img src="docs/screenshots/proving.png" width="23%" alt="A proof made on the phone" />
-  <img src="docs/screenshots/agent.png" width="23%" alt="Agent allowance: rules signed with Falcon, enforced on chain" />
-</p>
+x86_64) · Built for the CoinGecko Long Tail Seeker track
 
 ## What you can do with it
 
