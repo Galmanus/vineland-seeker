@@ -1,0 +1,11 @@
+Vineland
+Copyright (c) 2026 Manuel Guilherme. Licensed under the Business Source
+License 1.1 (see LICENSE). Not an open source license: non-production use
+(reading, building, testing, evaluating) is permitted; production or
+commercial use needs a license from the Licensor.
+
+Third-party code keeps its own license:
+- riverrun-m31 (the STARK prover and verifier this work builds on) is based on
+  github.com/Galmanus/mirror-pool, MIT License, Copyright (c) 2026 Superteam
+  Brazil. Its vendored Plonky3 crates (p3-*) are MIT OR Apache-2.0.
+- Rust, Gradle and Android dependencies are under their own licenses.

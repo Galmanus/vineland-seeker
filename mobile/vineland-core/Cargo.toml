@@ -1,0 +1,41 @@
+# Standalone workspace root (no repo-level workspace).
+[workspace]
+
+[package]
+name = "vineland-core"
+version = "0.1.0"
+edition = "2021"
+license = "BUSL-1.1"
+description = "Vineland's on-phone core for the native Seeker app: note crypto and the riverrun prover, exposed to Kotlin over JNI."
+
+[lib]
+crate-type = ["cdylib", "lib"]
+name = "vineland_core"
+
+[dependencies]
+jni = { version = "0.21.1", default-features = false }
+# riverrun's prover. A path dependency on the local mirror-pool checkout
+# (branch feat/value-notes) until that branch is pushed, as the value pool.
+riverrun-m31 = { path = "../../vendor/riverrun/crates/riverrun-m31", features = ["wire-postcard"] }
+# Shield (M3). All four were already in Cargo.lock through riverrun-m31's
+# tree; declared here at the locked versions, nothing new is fetched.
+sha2 = "=0.10.9"
+bs58 = "=0.5.1"
+curve25519-dalek = { version = "=4.1.3", default-features = false }
+getrandom = "=0.2.17"
+# Falcon-512 (FN-DSA) for Fast vault spends; same version as programs/vineland-pq.
+fn-dsa = "=0.4.0"
+rand_core = "=0.6.4"
+
+# Cargo applies [patch] only from the build root, so riverrun-m31's own
+# patches are repeated here (the NEON gate in p3-mersenne-31 is 6cbce81).
+[patch.crates-io]
+p3-util = { path = "../../vendor/riverrun/crates/riverrun-m31/vendor/p3-util-0.6.2-sbf-patch" }
+p3-mersenne-31 = { path = "../../vendor/riverrun/crates/riverrun-m31/vendor/p3-mersenne-31-0.6.2-sbf-patch" }
+p3-uni-stark = { path = "../../vendor/riverrun/crates/riverrun-m31/vendor/p3-uni-stark-0.6.2-heap-patch" }
+p3-circle = { path = "../../vendor/riverrun/crates/riverrun-m31/vendor/p3-circle-0.6.2-cutrace-patch" }
+
+[profile.release]
+opt-level = 3
+lto = true
+codegen-units = 1

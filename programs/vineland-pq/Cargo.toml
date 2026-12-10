@@ -1,0 +1,26 @@
+[package]
+name = "vineland-pq"
+version = "0.1.0"
+edition = "2021"
+license = "BUSL-1.1"
+description = "Vineland post-quantum custody on Solana: an in-program Falcon-512 (FN-DSA) verifier gating vaults, ML-KEM stealth vaults, and Falcon-granted agent session keys with on-chain spend rules."
+
+[lib]
+crate-type = ["cdylib", "lib"]
+name = "vineland_pq"
+
+[features]
+no-entrypoint = []
+
+[dependencies]
+solana-program = "2.2"
+spl-token = { version = "7", features = ["no-entrypoint"] }
+# FN-DSA (Falcon) primitives, Thomas Pornin's no_std implementation. Only the
+# shared arithmetic (NTT mod q, codecs, SHAKE256) is used: the crate's own
+# VerifyingKey keeps ~4 KB of polynomials on the stack, which overflows an SBF
+# frame, so verification is re-assembled here over heap buffers.
+fn-dsa-comm = "0.4"
+
+[dev-dependencies]
+fn-dsa = "0.4"
+rand = "0.8"

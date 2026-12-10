@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The "V." cropped to the glyph, for the in-app header. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="25dp"
+    android:height="20dp"
+    android:viewportWidth="202"
+    android:viewportHeight="164">
+    <path android:fillColor="#ECE7D8" android:pathData="M0,2L56,2L96,89L136,2L192,2L96,160Z" />
+    <path android:fillColor="#EFB03C" android:pathData="M182.5,145.5m-18,0a18,18 0,1 1,36 0a18,18 0,1 1,-36 0" />
+</vector>

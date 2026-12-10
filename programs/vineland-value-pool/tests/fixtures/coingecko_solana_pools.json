@@ -1,0 +1,76 @@
+{
+ "data": [
+  {
+   "id": "solana_HCJQeigNKtXYAhtaTUnBQVdhePZcJ923xT1yijvhFVad",
+   "type": "pool",
+   "relationships": {
+    "base_token": {
+     "data": {
+      "id": "solana_BqAxNGA9h6Aib8ByZTg4tre3v98iH3vijMceF568pump",
+      "type": "token"
+     }
+    },
+    "quote_token": {
+     "data": {
+      "id": "solana_So11111111111111111111111111111111111111112",
+      "type": "token"
+     }
+    }
+   }
+  },
+  {
+   "id": "solana_J7A6wcRiXyA2CDmL9M4xV4NCyARwUuPtWnVGNaToJyZh",
+   "type": "pool",
+   "relationships": {
+    "base_token": {
+     "data": {
+      "id": "solana_DCBmg7rht4Nq97Hk9MLwQojaNxBqMN5VP5unYjFapump",
+      "type": "token"
+     }
+    },
+    "quote_token": {
+     "data": {
+      "id": "solana_So11111111111111111111111111111111111111112",
+      "type": "token"
+     }
+    }
+   }
+  },
+  {
+   "id": "solana_2pvpVMvUCDnqshXA23wYJS71vf117Xe1MkMNYEoWmB5F",
+   "type": "pool",
+   "relationships": {
+    "base_token": {
+     "data": {
+      "id": "solana_2vJpSEmLdwp9z5P9weMy8HmbX44bzA9mQGL2bd59edoU",
+      "type": "token"
+     }
+    },
+    "quote_token": {
+     "data": {
+      "id": "solana_So11111111111111111111111111111111111111112",
+      "type": "token"
+     }
+    }
+   }
+  },
+  {
+   "id": "solana_DJNtGuBGEQiUCWE8F981M2C3ZghZt2XLD8f2sQdZ6rsZ",
+   "type": "pool",
+   "relationships": {
+    "base_token": {
+     "data": {
+      "id": "solana_So11111111111111111111111111111111111111112",
+      "type": "token"
+     }
+    },
+    "quote_token": {
+     "data": {
+      "id": "solana_EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v",
+      "type": "token"
+     }
+    }
+   }
+  }
+ ]
+}

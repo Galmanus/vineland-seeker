@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The Charge screen's NFC tag (ChargeTagService): the NFC Forum NDEF tag
+     application. Category "other": it only answers while a charge shows. -->
+<host-apdu-service xmlns:android="http://schemas.android.com/apk/res/android"
+    android:description="@string/charge_tag"
+    android:requireDeviceUnlock="false">
+    <aid-group android:category="other" android:description="@string/charge_tag">
+        <aid-filter android:name="D2760000850101" />
+    </aid-group>
+</host-apdu-service>
