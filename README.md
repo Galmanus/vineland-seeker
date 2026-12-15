@@ -18,7 +18,14 @@ roadmap for post-quantum keys on mainnet. Vineland already pays with one, from
 a phone, today, on devnet.
 
 **[Download the APK](../../releases/latest)** (Android 13+, arm64 and
-x86_64) · Built for the CoinGecko Long Tail Seeker track
+x86_64) · **[Watch the demo video](https://youtu.be/ZrqYQ9bHdfc)** · Built for the CoinGecko Long Tail Seeker track
+
+<p>
+<img src="docs/img/screens/1-home.jpg" alt="Home: private balance hidden, Fast vault, CoinGecko price" width="24%" />
+<img src="docs/img/screens/2-charge.jpg" alt="Charge R$25 priced at CoinGecko's rate" width="24%" />
+<img src="docs/img/screens/3-pay.jpg" alt="Pay: checked on this phone, Fast, Private or any token" width="24%" />
+<img src="docs/img/screens/4-paid-privately.jpg" alt="Paid privately, verified on Solana" width="24%" />
+</p>
 
 ## What you can do with it
 
@@ -29,7 +36,7 @@ x86_64) · Built for the CoinGecko Long Tail Seeker track
 | Pay **Fast** | One transaction, signed with Falcon-512 on the phone and verified inside a Solana program. The relayer pays the fee and can't change where the money goes |
 | Pay **Private** | A STARK made on the phone spends a hidden note; the chain verifies it; the payer is one of every deposit in the pool |
 | **Let an AI agent pay** | Sign a daily cap (in your currency), the one shop it may pay and an expiry. The agent pays on its own key; over the cap, to another shop, late or after you revoke, the chain says no |
-| Pay with **any token** (mainnet) | Jupiter swaps it to USDC for the shop. CoinGecko referees the price and scans the token first; a honeypot is never offered |
+| Pay with **any token** (mainnet, not yet settled end to end) | Jupiter swaps it to USDC for the shop. CoinGecko referees the price and scans the token first; a honeypot is never offered |
 
 ## Why it belongs on a phone
 
